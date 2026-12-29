@@ -2,13 +2,14 @@
 
 Target: World of Warcraft: Forever (interface 16001). Not compatible with Retail, Classic, or Midnight.
 
-Three lists from each full Auction House scan:
+Four lists from each full Auction House scan:
 
 - **Below Vendor:** items whose buyout is below what a vendor pays for them, ranked by the profit you'd make buying them and selling them to a vendor.
 - **Undercuts:** the 200 items whose cheapest auction is furthest below the second cheapest, per unit, with how many units of each are listed in total. For example, an axe listed at 60s3c with the next axe at 1g10s3c is a 50s gap.
 - **Waylaid Crates:** every Waylaid Crate with its required level, the Merchant's Favor it gives when turned in, the cheapest crate on the AH, the cheapest bundle to fill it, and what filling it and buying and filling it cost per Favor.
+- **Craftsman's Writs:** every Craftsman's Writ this character hasn't turned in yet, with the reputation it gives, what the writ plus the item it asks for cost on the AH less the coin pouch it pays, that price per reputation, and the NPC and zone it's turned in at. Also the Forged Delivery Receipt (50 reputation on an empty crate), priced from the Waylaid Crates results.
 
-**Current status (0.5.0):** reads full Auction House scans (from Gathercraft, any other addon, or its own Scan button) and shows the three lists on three tabs of a movable window. List only: it doesn't buy anything.
+**Current status (0.8.0):** reads full Auction House scans (from Gathercraft, any other addon, or its own Scan button) and shows the four lists on four tabs of a movable window. List only: it doesn't buy anything.
 
 ## How it works
 
@@ -17,7 +18,9 @@ Three lists from each full Auction House scan:
 3. Auctions are grouped by item **and suffix**: "Axe of the Monkey" and "Axe of the Bear" are separate rows, even though they're the same item underneath. The scan sometimes doesn't have an auction's item link (where the suffix comes from) straight away. Those auctions wait up to 60 seconds after reading for their link. One that never gets it is shown on Below Vendor under the plain item name and left out of Undercuts, where mixing suffixes would give a wrong difference.
 4. **Below Vendor:** every auction with a buyout is compared with the item's vendor price. When `vendor price × stack size` is more than the buyout, the auction counts. Each item gets one row with its lowest below-vendor price per unit, and how many units are listed at exactly that price.
 5. **Undercuts:** for each item, the cheapest and the second cheapest auction (by price per unit) are kept. Every unit listed is also added up per item. The 200 items with the biggest gap between the two are saved. The second cheapest is the second *auction*, not the next higher price: if three axes are listed at 60s, the second cheapest is 60s and the gap is 0. Only a single cheap auction on its own counts.
-6. **Waylaid Crates:** every auction of a Waylaid Crate or of an item that fills one is kept. A crate is filled with any one of the bundles in its tooltip (Apprentice Textiles: 40 Linen Cloth or 20 Light Leather). Each bundle's cost is what buying that many units from the cheapest listings costs, e.g. 5 bars at 8s plus 15 at 10s. The cheapest bundle is the crate's fill cost. Filled crates are turned in for Merchant's Favor and a little money, so the costs are shown per Favor: fill cost ÷ Favor, and (crate price + fill cost − turn-in money) ÷ Favor. The crate list and rewards are built into the addon (see `/vsnipe crates` and `CrateData.lua`).
+6. **Waylaid Crates:** every auction of a Waylaid Crate or of an item that fills one is kept. A crate is filled with any one of the bundles in its tooltip (Apprentice Textiles: 40 Linen Cloth or 20 Light Leather). Each bundle's cost is what buying that many units from the cheapest listings costs, e.g. 5 bars at 8s plus 15 at 10s. The cheapest bundle is the crate's fill cost. Filled crates are turned in for Merchant's Favor and a little money, so the costs are shown per Favor: fill cost ÷ Favor, and (crate price + fill cost − turn-in money) ÷ Favor. Crates can be turned in as often as you like: the turn-in quest is repeatable and no daily limit has been reported (checked 2026-12-26). The crate list and rewards are built into the addon (`CrateData.lua`).
+7. **Craftsman's Writs:** every auction of a writ or of the item a writ asks for is kept too. A writ's quest wants one crafted item (Crafted Solid Shot wants 200), delivered with the writ to an NPC somewhere in the world, for 175 / 225 / 300 reputation (Journeyman / Expert / Artisan) with Durotar Supply and Logistics or the Azeroth Commerce Authority. The writ also pays a coin pouch. Price is the cheapest writ plus the item bought from the cheapest listings, minus a low estimate of that pouch (73s / 1g 78s / 4g 26s), and Price / Rep divides that by the reputation. No profession is needed: both can be bought. Expert writs need level 20 and Artisan writs level 35. Each writ can be turned in **once per character** (they were daily until Blizzard's hotfixes of December 8, 2026), so writs this character has done are hidden. The writ list is built into the addon (`WritData.lua`).
+8. **Forged Delivery Receipt:** once Friendly, the faction camp's Uncertified Scribe sells it for 15 Merchant's Favor. Put on any empty Waylaid Crate and turned in with the crates, it gives 50 reputation. Its price is the cheapest crate on the AH plus 15 × the lowest Total / Favor on the Waylaid Crates tab, so it's comparable with the writs.
 
 The server allows **one full scan every 15 minutes, shared by every addon**. If Gathercraft is disabled or its auto-scan is off, use the window's **Scan** button. It's greyed out with a countdown until 15 minutes have passed since the last scan this addon saw. It can't see Gathercraft's own timer, so the server may still refuse a click, and the window says so after 30 seconds.
 
@@ -25,7 +28,7 @@ Scan data is a snapshot, so some listings will have sold by the time you look. T
 
 ## The results window
 
-Three tabs along the bottom edge switch the list. The search box, Scan button and status line at the top are shared by all of them. The window reopens on the last tab you used.
+Four tabs along the bottom edge switch the list. The search box, Scan button and status line at the top are shared by all of them. The window reopens on the last tab you used.
 
 ### Below Vendor tab
 
@@ -65,6 +68,21 @@ Default sort: biggest difference first. Ties go to the lowest price. Only the 20
 
 Every crate is listed, even when none are for sale. A price that can't be worked out shows "—": Price when no crate is listed, Fill with and Fill / Favor when no bundle has enough units listed, and Total / Favor when either is missing. Default sort: lowest Total / Favor first, with "—" rows last (first if you reverse the sort). Ties go to the lowest level. Search matches the crate name and its bundles' item names, so "linen" finds Apprentice Textiles and Apprentice Fabrics.
 
+### Craftsman's Writs tab
+
+| Column | Meaning |
+|---|---|
+| Writ | Icon and writ name, without the "Craftsman's Writ:" prefix, in its quality color (writs don't stack). Hover for the writ's tooltip, the reward, and the parts of Price: the cheapest writ, the delivery item's cost (or how many are short, in grey), and the estimated coin pouch |
+| Rep | Reputation for turning it in: 175 Journeyman, 225 Expert, 300 Artisan |
+| Price | Cheapest writ + what the item it asks for costs from the cheapest listings − the coin pouch (low estimate). Negative when the pouch should pay back more than the rest costs |
+| Price / Rep | Price ÷ Rep |
+| NPC | Who (or what object) it's turned in to |
+| Zone | Where that is |
+
+Every writ this character hasn't turned in is listed, even when none are for sale. Tick **Show completed**, next to the search box, to also list the ones it has, in grey. Price and Price / Rep show "—" when no writ is listed or not enough of the item is. Default sort: lowest Price / Rep first, with "—" rows last. Ties go to the most reputation. Search matches the writ name, the item it asks for, the NPC and the zone, so "duskwood" finds every writ turned in there.
+
+The **Forged Delivery Receipt** row has Rep 50, NPC "Crate turn-in" and your faction camp's zone. Its Price is the cheapest Waylaid Crate (any kind, used as the empty crate) plus 15 Favor valued at the lowest Total / Favor on the Waylaid Crates tab. Hover it for who sells it and both parts of the price. It shows "—" until a crate is listed and some crate has a Total / Favor. You need Friendly to buy receipts.
+
 ### All tabs
 
 - **Sorting:** click a header to sort by it, and click again to reverse. Each tab keeps its own sort until you `/reload`.
@@ -80,7 +98,6 @@ Every crate is listed, even when none are for sale. A price that can't be worked
 - `/vsnipe scan`: start a full scan (same as the Scan button)
 - `/vsnipe debug`: toggle diagnostic output in chat (off by default, saved between sessions). Diagnostics are always written to the log either way
 - `/vsnipe clearlog`: empty the saved log
-- `/vsnipe crates`: with the Auction House open, search for "Waylaid Crate", then run this. It writes every Waylaid Crate in the search results to the log: item ID, name, required level, how many are listed, the cheapest price, and the tooltip text with its fill bundles. `/reload` afterwards so the log is written to disk. Used to collect and update the crate list in `CrateData.lua`
 
 ## Sending a log
 
@@ -95,7 +112,8 @@ That file holds the log (`ForeverVendorSnipeLog`) and the saved settings and res
 ## Saved settings
 - `ForeverVendorSnipeDB.debug`: whether debug output is on
 - `ForeverVendorSnipeDB.window`: window position (`point`, `relativePoint`, `x`, `y`)
-- `ForeverVendorSnipeDB.selectedTab`: tab the window opens on, `"vendor"` (default), `"undercuts"` or `"crates"`
+- `ForeverVendorSnipeDB.selectedTab`: tab the window opens on, `"vendor"` (default), `"undercuts"`, `"crates"` or `"writs"`
+- `ForeverVendorSnipeDB.showCompletedWrits`: whether the Craftsman's Writs tab also lists writs this character has turned in (off by default). Which ones those are is asked from the game, not saved
 - `ForeverVendorSnipeDB.realms[realmName]`: last scan results and scan timing for each realm (see "Saved results format")
 - `ForeverVendorSnipeLog.lines`: the log, oldest line first, capped at 500
 
@@ -114,7 +132,12 @@ Helpers used by more than one file.
 | Function | Scope | Purpose |
 |---|---|---|
 | `ns.FormatCountdown(seconds)` | public | `754` → `"12:34"`. Used for the cooldown in chat (Scanner) and on the Scan button (window) |
-| `ns.CompareUnitPrice(buyoutA, countA, buyoutB, countB)` | public | Sign of the difference between two auctions' unit prices, by cross-multiplying, so fractional unit prices compare exactly. Used by BelowVendor.lua and Undercuts.lua |
+| `ns.CompareUnitPrice(buyoutA, countA, buyoutB, countB)` | public | Sign of the difference between two auctions' unit prices, by cross-multiplying, so fractional unit prices compare exactly. Used by BelowVendor.lua, Undercuts.lua and `isCheaper` |
+| `ns.TrackItem(itemID)` | public | Marks an item whose auctions are kept during a scan. Called at load by WaylaidCrates.lua and CraftsmansWrits.lua |
+| `ns.AddTrackedListing(listings, itemID, count, buyout)` | public | Keeps an auction (flat `count, buyout` pairs per item ID) if its item is tracked. One table lookup for everything else. Was `ns.AddCrateListing` before 0.7.0 |
+| `isCheaper(a, b)` | local | `table.sort` comparator by unit price, via `ns.CompareUnitPrice` |
+| `ns.SortListings(flat)` | public | An item's kept auctions as `{ count, buyout }` listings, cheapest per unit first |
+| `ns.GetFillCost(listings, quantity)` | public | Cost of the cheapest `quantity` units (part of the last listing counts), or nil plus how many units are short |
 
 #### `Log.lua`
 The saved log, plus error capture. It loads before the core file, so `ns.Print` and `ns.Debug` can write to it.
@@ -168,29 +191,46 @@ Builds the Undercuts rows. Like BelowVendor.lua, it only sees variants and aucti
 | `ns.PickTopUndercuts(entries)` | public | The 200 entries with the largest gap above 0, as an array, largest first. Called when results are saved |
 
 #### `CrateData.lua`
-Data only: `ns.CRATES`, every Waylaid Crate with its item ID, display name (no prefix), required level, quality, turn-in reward (`favor`, `money` in copper) and bundles `{ itemID, name, quantity }`. Collected with `/vsnipe crates` on 2026-11-21. Four crates whose in-game tooltip hadn't loaded its fill list were taken from Wowhead's Forever tooltips. Every item ID was checked against its name on Wowhead Forever.
+Data only: `ns.CRATES`, every Waylaid Crate with its item ID, display name (no prefix), required level, quality, turn-in reward (`favor`, `money` in copper) and bundles `{ itemID, name, quantity }`. Collected on 2026-11-21 with a `/vsnipe crates` log dump (`CrateDump.lua`, removed in 0.6.2; restore it from git to update the list). Four crates whose in-game tooltip hadn't loaded its fill list were taken from Wowhead's Forever tooltips. Every item ID was checked against its name on Wowhead Forever.
 
-The rewards come from community guides (wow-professions.com, maxloot.pro, urgametips.com): white crates pay 5 / 10 / 15 Favor for Apprentice / Journeyman / Expert, green crates (Fabrics, Ingots, Parts) double that, and the money is 50 copper per Favor. **Artisan is assumed** (20 white, 40 green, 50 copper per Favor) because no guide lists it yet. Quality was checked on Wowhead.
+The rewards come from community guides (wow-professions.com, maxloot.pro, urgametips.com): white crates pay 5 / 10 / 15 Favor for Apprentice / Journeyman / Expert, green crates (Fabrics, Ingots, Parts) double that, and the money is 50 copper per Favor. **Artisan is assumed** (20 white, 40 green, 50 copper per Favor). Rechecked on 2026-12-26: guides list the same 20 / 40 Favor now, but as unconfirmed player reports. Quality was checked on Wowhead.
 
 #### `WaylaidCrates.lua`
-Builds the Waylaid Crates rows. Like the other builders, it knows nothing about scans, saving or the window.
+Builds the Waylaid Crates rows. Like the other builders, it knows nothing about scans, saving or the window. At load it tracks every crate and fill item (`ns.TrackItem`).
 
 | Function | Scope | Purpose |
 |---|---|---|
-| `ns.AddCrateListing(listings, itemID, count, buyout)` | public | Keeps an auction (flat `count, buyout` pairs per item ID) if it's a crate or fill item. One table lookup for everything else |
-| `isCheaper(a, b)` | local | `table.sort` comparator by unit price, via `ns.CompareUnitPrice` |
-| `sortListings(flat)` | local | An item's kept auctions as `{ count, buyout }` listings, cheapest per unit first |
-| `getFillCost(listings, quantity)` | local | Cost of the cheapest `quantity` units (part of the last listing counts), or nil plus how many units are short |
 | `buildCrateRow(crate, listings)` | local | One crate's saved row: cheapest crate auction and each bundle's cost or shortfall |
 | `ns.BuildCrateRows(listings)` | public | A row for every crate in `ns.CRATES`, listed or not. Called when results are saved |
 | `ns.GetCrateCosts(row)` | public | `{ crateUnit, bestBundle, favor, money, fillPerFavor, totalPerFavor }` for a row, nil where missing. Favor and money come from `ns.CRATES`, not the saved row. Used for the window's columns, tooltip and default sort |
+| `ns.GetCrateBests(rows)` | public | The cheapest crate listed `{ name, price }` and the crate with the lowest Total / Favor `{ name, totalPerFavor }`, each nil if none. Used to price the Forged Delivery Receipt |
 
-#### `Scanner.lua`
-Reads full scans, groups auctions into variants, and feeds the three builders. It owns all scan state, and the window only reads from it.
+#### `WritData.lua`
+Data only: `ns.WRITS`, all 150 Craftsman's Writs with item ID, quest ID, display name (no prefix), tier (`{ reputation, pouch }`: 175 / 225 / 300 reputation and a low coin pouch estimate), hand-in `npc` and `zone`, and `deliver = { itemID, name, quantity }`. Also `ns.FORGED_RECEIPT`: item ID, name, quality, 50 reputation, 15 Favor, and the scribe and camp zone per faction.
+
+Collected on 2026-11-23 from Wowhead's Forever "Craftsman's Writs Overview" guide (writ IDs, tier) and Wowhead's quest tooltips (what each quest asks for). Delivery item IDs were looked up by name on Wowhead Forever. Three names matched two items, and the account-bound potions ("cannot be used in quest turn-ins") and a soulbound Season of Discovery rifle were left out.
+
+Updated on 2026-12-26: reputation is from Blizzard's hotfix notes of 2026-12-08. Quest IDs, NPCs and zones are from ConquestCapped's writ guide, the only source listing all 150. Each NPC and zone was matched against at least one other source (the Craftman's Helper addon's data, AllTheThings' list or Icy Veins' quest database). The coin pouch values are **estimates**: the lowest amounts players report there. Blizzard only gives the maximum (1g / 2g 50s / 6g).
+
+#### `CraftsmansWrits.lua`
+Builds the Craftsman's Writs rows. Like the other builders, it knows nothing about scans, saving or the window. At load it tracks every writ and delivery item (`ns.TrackItem`).
 
 | Function | Scope | Purpose |
 |---|---|---|
-| `getRealmData()` | local | This realm's saved results and timing, created on first use. Discards results in an older format. Adds an empty `crates` list to results saved before 0.5.0 |
+| `buildWritRow(writ, listings)` | local | One writ's saved row: cheapest writ auction and the delivery item's cost or shortfall (`ns.GetFillCost`) |
+| `buildReceiptRow()` | local | The Forged Delivery Receipt's saved row: name only, flagged `receipt`, since it has no auctions |
+| `ns.BuildWritRows(listings)` | public | A row for every writ in `ns.WRITS`, listed or not, then the receipt row. Called when results are saved |
+| `getReceiptCosts(crateRows)` | local | The receipt's price: cheapest empty crate + 15 Favor at the best crate Total / Favor (`ns.GetCrateBests`), with both parts for the tooltip |
+| `ns.GetWritCosts(row, crateRows)` | public | `{ reputation, pouch, writUnit, deliver, price, pricePerRep }` for a writ row (receipt row: `getReceiptCosts`), nil where missing. Price is writ + item − pouch, so it can be negative. Reputation and pouch come from `ns.WRITS`. Used for the window's columns, tooltip and default sort |
+| `ns.IsWritCompleted(row)` | public | Whether this character has turned the writ in, from `C_QuestLog.IsQuestFlaggedCompleted` with the writ's quest ID. Always false for the receipt row |
+| `ns.GetWritPlace(row)` | public | `npc, zone` from `ns.WRITS`. For the receipt row: nil, the faction camp's zone, and the scribe who sells it (by `UnitFactionGroup`) |
+
+#### `Scanner.lua`
+Reads full scans, groups auctions into variants, and feeds Below Vendor, Undercuts and the tracked listings. It owns all scan state, and the window only reads from it.
+
+| Function | Scope | Purpose |
+|---|---|---|
+| `getRealmData()` | local | This realm's saved results and timing, created on first use. Discards results in an older format. Adds an empty `crates` list to results saved before 0.5.0, and an empty `writs` list before 0.7.0 |
 | `countKeys(t)` | local | Counts the entries in a non-array table, for the log summary |
 | `getItemDetails(item)` | local | Name, quality, vendor price and max stack size from `C_Item.GetItemInfo` (item ID or link), nil if not cached |
 | `isBulkItem(stackSize)` | local | Whether an item is bought in bulk (stacks to more than 1) |
@@ -204,14 +244,14 @@ Reads full scans, groups auctions into variants, and feeds the three builders. I
 | `retryMissingLinks(scan)` | local | Reads the set-aside links again and adds the auctions that have one now. Returns how many |
 | `addUnlinkedAuctions(scan)` | local | When loading ends, adds the auctions that never got a link under the plain name, Below Vendor only |
 | `fillName(row)` | local | Fills a saved row's name (by link for suffixed rows), quality and bulk flag once its item data loads |
-| `fillMissingNames(rows)` | local | Safety net: requests data for rows without a name and logs how many there were. Used for the Below Vendor and Undercuts rows (crate rows take their names from `CrateData.lua`) |
-| `saveResults(scan)` | local | Saves the Below Vendor rows, the top-200 undercut pick, the crate rows (`ns.BuildCrateRows`), scan time and auction count |
+| `fillMissingNames(rows)` | local | Safety net: requests data for rows without a name and logs how many there were. Used for the Below Vendor and Undercuts rows (crate and writ rows take their names from `CrateData.lua` and `WritData.lua`) |
+| `saveResults(scan)` | local | Saves the Below Vendor rows, the top-200 undercut pick, the crate and writ rows (`ns.BuildCrateRows`, `ns.BuildWritRows`), scan time and auction count |
 | `endScan(scan)` | local | Clears the active scan, fills missing names, refreshes the window |
 | `finishLoading(scan)` | local | Stops the link retries, adds unlinked auctions (`addUnlinkedAuctions`), saves again (so the undercut pick includes what arrived), logs what never arrived, ends the scan |
 | `finishLoadingIfDone(scan)` | local | Calls `finishLoading` once no item is held and no link is missing |
 | `resolveHeldListings(scan, itemID)` | local | Adds an item's held auctions through `addCachedAuction` once its data arrives |
 | `holdListing(scan, itemID, count, buyout, index)` | local | Keeps an auction (with its scan index, for the link) for an uncached item and requests the item's data |
-| `considerAuction(scan, index, itemID, count, buyout)` | local | Offers the auction to `ns.AddCrateListing` (needs only the item ID), then routes it to `addCachedAuction` or `holdListing` |
+| `considerAuction(scan, index, itemID, count, buyout)` | local | Offers the auction to `ns.AddTrackedListing` (needs only the item ID), then routes it to `addCachedAuction` or `holdListing` |
 | `pickAuctionFields(ok, ...)` | local | Picks itemID, count and buyout from `GetReplicateItemInfo`'s 18 return values |
 | `readAuction(index)` | local | Reads one auction, pcall-wrapped |
 | `onRetryTick(scan)` | local | Every second while loading: `retryMissingLinks`, refresh the window if anything was added, finish if nothing is waiting |
@@ -224,6 +264,7 @@ Reads full scans, groups auctions into variants, and feeds the three builders. I
 | `ns.GetVendorRows()` | public | Saved Below Vendor rows for this realm |
 | `ns.GetUndercutRows()` | public | Saved Undercuts rows for this realm (array, largest gap first) |
 | `ns.GetCrateRows()` | public | Saved Waylaid Crates rows for this realm (array, `ns.CRATES` order) |
+| `ns.GetWritRows()` | public | Saved Craftsman's Writs rows for this realm (array, `ns.WRITS` order, then the receipt row) |
 | `ns.GetScanInfo()` | public | `scannedAt, auctionCount` for the saved results. With the two above, replaces 0.3's `ns.GetResults` |
 | `ns.GetScanStatus()` | public | `state, progress, loadingCount` for the status line. `loadingCount` is held items plus auctions waiting for a link |
 | `ns.GetScanCooldown()` | public | Seconds until a scan should be allowed |
@@ -233,24 +274,13 @@ Reads full scans, groups auctions into variants, and feeds the three builders. I
 
 Also exposes `ns.SCAN_STATES` (`IDLE`, `WAITING`, `READING`, `LOADING`).
 
-#### `CrateDump.lua`
-`/vsnipe crates`: a data-gathering tool that writes the Waylaid Crates in the AH's current search results to the log. It reads `C_AuctionHouse.GetBrowseResults`, not the full scan, so it doesn't use the scan cooldown. It never changes scan data.
-
-| Function | Scope | Purpose |
-|---|---|---|
-| `isCrateName(name)` | local | Whether a name starts with `"Waylaid Crate:"` |
-| `getTooltipText(itemID)` | local | The item's whole tooltip (`C_TooltipInfo.GetItemByID`) as one line, with line breaks turned into `" \| "` |
-| `logCrate(itemID, name, minLevel, result)` | local | Logs one crate's summary line and its tooltip line |
-| `reportDump(resultCount, found, notLoaded)` | local | Logs a summary and tells the player in chat: no search, items not loaded yet, results cut short, crates logged |
-| `dumpCrates()` | local | `/vsnipe crates` handler: walks the browse results, logs the crates, requests data for uncached items |
-
 #### `ResultsWindow.lua`
-The results window. It's created on first show and reads from Scanner.lua through the `ns.*` functions above. Each tab is described by an entry in `TABS` (columns, default sort and direction, row source, element builder, optional search text and tooltip lines, default comparator, empty text) and gets its own page frame with headers and a scroll box.
+The results window. It's created on first show and reads from Scanner.lua through the `ns.*` functions above. Each tab is described by an entry in `TABS` (columns, default sort and direction, row source, element builder, optional search text, tooltip lines, row filter and controls, default comparator, empty text) and gets its own page frame with headers and a scroll box.
 
 | Function | Scope | Purpose |
 |---|---|---|
 | `formatAge(seconds)` | local | `"just now"`, `"12 min ago"`, `"3 h ago"`, `"2 days ago"` |
-| `formatMoney(copper)` | local | `GetMoneyString` after rounding to the nearest copper |
+| `formatMoney(copper)` | local | `GetMoneyString` after rounding to the nearest copper, with a minus in front of amounts below zero |
 | `formatQuantity(count)` | local | Thousands separators, for the Qty column |
 | `formatMoneyOrNone(copper)` | local | `formatMoney`, or "—" for a missing price (`NO_PRICE`). Waylaid Crates columns |
 | `formatQuantityOrNone(count)` | local | `formatQuantity`, or "—" for a missing count (`NO_COUNT`). Undercuts Listed column |
@@ -260,26 +290,36 @@ The results window. It's created on first show and reads from Scanner.lua throug
 | `compareVendorDefault(a, b)` | local | Profit high to low, then unit buyout low to high, then `compareByName` |
 | `compareUndercutDefault(a, b)` | local | Difference high to low, then lowest price low to high, then `compareByName` |
 | `compareCrateDefault(a, b)` | local | Total / Favor low to high ("—" last), then level low to high, then `compareByName` |
+| `compareWritDefault(a, b)` | local | Price / Rep low to high ("—" last), then reputation high to low, then `compareByName` |
 | `makeVendorElement(row)` | local | Qty, unit buyout, vendor price and profit for a Below Vendor row |
 | `makeUndercutElement(row)` | local | Lowest, 2nd lowest and difference for an Undercuts row, via `ns.GetUndercutPrices`, plus total units listed (`NO_COUNT` on rows saved before 0.6.0) |
 | `makeCrateElement(row)` | local | Level, Favor, price, cheapest bundle, Fill / Favor and Total / Favor for a crate row, via `ns.GetCrateCosts`. Missing prices become `NO_PRICE` |
 | `getCrateSearchText(row)` | local | Crate name plus bundle item names, lowercase, for the search box |
 | `addCrateTooltipLines(tooltip, element)` | local | Adds the turn-in reward and each bundle's whole cost (cheapest green, short ones grey) below the crate's tooltip |
+| `getWritPlaceText(row)` | local | NPC and zone for a writ row via `ns.GetWritPlace`, with "Crate turn-in" as the receipt's NPC. Shared by the element builder and the search text |
+| `makeWritElement(row)` | local | Rep, Price, Price / Rep, NPC and Zone for a writ row, via `ns.GetWritCosts` (passing the saved crate rows for the receipt). Missing prices become `NO_PRICE`, unknown places "—". Marks completed writs |
+| `isWritRowHidden(row)` | local | Whether the writs tab leaves a row out: completed, and Show completed isn't ticked |
+| `getWritSearchText(row)` | local | Writ name, NPC, zone and delivery item name, lowercase, for the search box |
+| `addCostLine(tooltip, left, cost, missing)` | local | A tooltip line with a cost in white, or `missing` in grey |
+| `addReceiptTooltipLines(tooltip, element)` | local | The receipt's reward, scribe, empty crate and Favor cost lines |
+| `addWritTooltipLines(tooltip, element)` | local | Whether the writ is completed, its reward, and the parts of its price: cheapest writ, delivery item cost or shortfall, and the pouch. Hands the receipt row to `addReceiptTooltipLines` |
 | `compareElements(a, b)` | local | Sorts by the tab's clicked column, falling back to the tab's default comparator |
-| `buildElements(tab)` | local | Tab-specific fields plus shared ones (name, link, quality…) for each saved row, filtered by search (the name, or the tab's `getSearchText`), sorted |
+| `buildElements(tab)` | local | Tab-specific fields plus shared ones (name, link, quality…) for each saved row, filtered by search (the name, or the tab's `getSearchText`) and the tab's `isRowHidden`, sorted. Also counts the matches `isRowHidden` left out |
 | `refreshList()` | local | Sends the showing tab's elements to its scroll box and shows the empty-list message if needed |
+| `onShowCompletedClick(checkbox)` / `onShowCompletedEnter(checkbox)` | local | Save the Show completed choice and redraw; explain it on hover |
+| `createWritControls(page)` | local | The writs tab's Show completed checkbox, a child of its page so it only shows there |
 | `updateScanButton(state)` | local | Scan button label and enabled state (busy, countdown, ready) |
 | `updateStatus()` | local | Status line plus Scan button. Runs every second while shown |
-| `onRowEnter(row)` / `hideTooltip()` | local | Tooltip on hover: by link for suffixed rows (shows the suffix's stats), otherwise by item ID, plus the tab's `addTooltipLines` if it has one. `hideTooltip` is shared with the Scan button |
+| `onRowEnter(row)` / `hideTooltip()` | local | Tooltip on hover: by link for suffixed rows (shows the suffix's stats), otherwise by item ID, plus the tab's `addTooltipLines` if it has one. `hideTooltip` is shared with the Scan button and the Show completed box |
 | `createRowRegions(row, tab)` | local | Creates a row's icon and text cells once per row frame, and remembers its tab |
-| `setNameCell(row, element)` | local | Icon and colored name. Bulk items get a light-blue name |
+| `setNameCell(row, element)` | local | Icon and colored name. Bulk items get a light-blue name, completed writs a grey one |
 | `initRow(row, element, tab)` | local | Fills a (reused) row frame: name cell, then every other column through its `format`. Remembers the element for the tooltip |
 | `updateHeaders(tab)` | local | Shows the sort arrow on the tab's sorted column |
 | `onHeaderClick(tab, column)` | local | Changes or reverses the tab's sort |
 | `createHeader(parent, tab, column)` | local | Creates one clickable column header |
 | `onScanButtonEnter(button)` / `onScanButtonClick()` | local | Scan button tooltip and click |
 | `createToolbar(frame)` | local | Title, search box, Scan button, status line (shared by every tab) |
-| `createPage(frame, tab)` | local | A tab's page: headers, ScrollBox list with scroll bar, empty-list message, starting sort and direction |
+| `createPage(frame, tab)` | local | A tab's page: headers, ScrollBox list with scroll bar, empty-list message, starting sort and direction, and the tab's own controls (`createControls`) |
 | `selectTab(index)` | local | Shows one page, highlights its tab, saves `ns.db.selectedTab`, refreshes |
 | `findTabIndex(id)` | local | Position of a saved tab id in `TABS`, 1 if unknown |
 | `onTabClick(button)` | local | Plays the tab sound and selects the clicked tab |
@@ -291,7 +331,7 @@ The results window. It's created on first show and reads from Scanner.lua throug
 | `getWindow()` | local | Creates the window, every page and the tabs on first use |
 | `ns.ShowResultsWindow()` / `ns.HideResultsWindow()` / `ns.ToggleResultsWindow()` | public | Show, hide, toggle. Toggle is also `/vsnipe` |
 | `runPendingRefresh()` | local | Runs the batched redraw |
-| `ns.OnScanUpdated()` | public | Called by Scanner.lua when data or state changes. Batches redraws to one per 0.2 s |
+| `ns.OnScanUpdated()` | public | Called by Scanner.lua when data or state changes, and on `QUEST_TURNED_IN`. Batches redraws to one per 0.2 s |
 
 ### Saved results format
 
@@ -341,6 +381,18 @@ ForeverVendorSnipeDB.realms["Realm Name"] = {
             },
         },
     },
+    writs = {                    -- Craftsman's Writs rows, array in ns.WRITS order, then the receipt
+        {
+            itemID = 264018,
+            name = "Elixir of Defense",  -- without the "Craftsman's Writ: " prefix
+            quality = 3,
+            bulk = false,
+            lowestBuyout = 1500, lowestCount = 1,  -- cheapest writ auction; both nil if none listed
+            deliver = { itemID = 8951, name = "Elixir of Defense", quantity = 1, cost = 200, short = 0 },
+        },
+        -- ...
+        { itemID = 262902, name = "Forged Delivery Receipt", quality = 1, bulk = false, receipt = true },
+    },
     scannedAt = 1795000000,      -- time() of the scan the results come from
     auctionCount = 152345,       -- auctions in that scan
     resultsFormat = 3,           -- saved results format version
@@ -349,7 +401,7 @@ ForeverVendorSnipeDB.realms["Realm Name"] = {
 }
 ```
 
-The example values are illustrative. Unit prices, profit and difference aren't saved. The window works them out from the buyout and count pairs. `resultsFormat` is the format version, and results in an older format are discarded on load (0.4.0 bumped it to 3). 0.5.0 added `crates` without a bump: results saved by 0.4.x keep their other lists and get an empty crate list until the next scan. 0.6.0 added `totalQuantity` to undercut rows, also without a bump: older rows show "—" in Listed until the next scan.
+The example values are illustrative. Unit prices, profit and difference aren't saved. The window works them out from the buyout and count pairs. `resultsFormat` is the format version, and results in an older format are discarded on load (0.4.0 bumped it to 3). 0.5.0 added `crates` without a bump: results saved by 0.4.x keep their other lists and get an empty crate list until the next scan. 0.6.0 added `totalQuantity` to undercut rows, also without a bump: older rows show "—" in Listed until the next scan. 0.7.0 added `writs` the same way: older results get an empty writ list until the next scan.
 
 ### Events
 - `ADDON_LOADED`: initialize SavedVariables (unregistered after first use)
@@ -357,6 +409,7 @@ The example values are illustrative. Unit prices, profit and difference aren't s
 - `AUCTION_HOUSE_SHOW`: mark the AH open (Scanner), then show the window (ResultsWindow). The Scanner registers first, so the window sees the AH as open
 - `AUCTION_HOUSE_CLOSED`: mark the AH closed and cancel a half-read scan (Scanner), hide the window (ResultsWindow)
 - `REPLICATE_ITEM_LIST_UPDATE`: a full scan's list is ready (Scanner)
+- `QUEST_TURNED_IN`: redraw the window if it's open, so a writ just turned in is hidden (ResultsWindow)
 - Item data loading uses Blizzard's `Item:ContinueOnItemLoad` (which listens for `ITEM_DATA_LOAD_RESULT` itself)
 
 ### SavedVariables
@@ -368,7 +421,12 @@ The example values are illustrative. Unit prices, profit and difference aren't s
 - **Repeat events are ignored by time.** The game fires `REPLICATE_ITEM_LIST_UPDATE` many times for one scan. Gathercraft's code shows the full list can be read on the first one. A real new scan can't arrive within 15 minutes, so events within 10 minutes of the last scan seen are treated as repeats. The timestamp is saved, so a `/reload` mid-scan doesn't read the same scan twice. The log showed about 96,000 repeats per scan (roughly one per 2.5 auctions), so repeats are dropped by comparing `time()` with a local `ignoreEventsUntil` before any saved data is read.
 - **Reading in timed steps.** A scan can hold ~300,000 auctions (per Gathercraft's notes). Reading stops after 8 ms each frame and continues next frame, so the game doesn't freeze. 0.3 read ~240,000 auctions in about 11.5 s.
 - **Must read while the AH is open.** The scan list is gone once the AH closes, so closing mid-read cancels the scan and keeps the previous results. Closing while loading finishes the scan straight away: held auctions and missing links are read from the scan list by index, so nothing more can arrive.
-- **One reader, three builders.** Scanner.lua reads each auction once and hands it to BelowVendor.lua, Undercuts.lua and WaylaidCrates.lua. The builders only see the auction and the table they fill, so none of them knows about scans, saving or the window. The crate builder gets `(itemID, count, buyout)` in `considerAuction`, before the item-cache check, since the crate list already names every item it needs. Its auctions are never held for item data.
+- **One reader, shared tracked listings.** Scanner.lua reads each auction once and hands it to BelowVendor.lua, Undercuts.lua and the tracked listings (`ns.AddTrackedListing`). The builders only see the auction and the table they fill, so none of them knows about scans, saving or the window. The tracked listings get `(itemID, count, buyout)` in `considerAuction`, before the item-cache check, since the crate and writ lists already name every item they need. Those auctions are never held for item data.
+- **One tracked store for crates and writs (0.7.0).** Both tabs price a fixed list of items from the cheapest listings. Instead of a second per-auction lookup for writs, the store and its helpers (`ns.TrackItem`, `ns.AddTrackedListing`, `ns.SortListings`, `ns.GetFillCost`) moved from WaylaidCrates.lua to Utils.lua, and each data-driven tab registers its items at load. Scanner.lua still does one table lookup per auction, and an item both tabs need (Unstable Trigger, Truesilver Transformer) is kept once.
+- **Writ price doesn't subtract the coin pouch.** Crates subtract their fixed turn-in money, but a writ's coin pouch varies (Wowhead's averages are lower than what players report), so Price is only what you pay. The pouch estimate is in the tooltip.
+- **The receipt is priced in gold from the crate tab.** A Forged Delivery Receipt costs Merchant's Favor, not gold, so its Favor is valued at the cheapest way to earn Favor right now: the lowest Total / Favor on the Waylaid Crates tab. Adding the cheapest crate (the empty one it goes on) makes its Price / Rep comparable with the writs. It's worked out when the window draws (`ns.GetCrateBests`), so it always matches the crate tab, and the saved receipt row holds no prices.
+- **Writ places and rewards are read from the data, not saved.** Like crate Favor, reputation, coin pouch, NPC and zone come from `ns.WRITS` by item ID, so a newly known hand-in place shows without a new scan.
+- **No profession column.** Writs and their items can both be bought on the AH, and turning one in doesn't need the profession, so it isn't shown.
 - **Variants by link name.** Random-suffix items ("of the Monkey") share an item ID. Forever's links follow the modern layout, and Gathercraft's notes describe suffixes as *bonuses*, so the suffix may not sit in the classic suffix field. Grouping by the name between the link's brackets works whichever way the suffix is encoded, and it groups exactly what the player sees. Plain items keep the item ID as their key. Suffixed ones use `"itemID:name"` and keep the link for the tooltip. If the brackets are ever empty, the name comes from `C_Item.GetItemInfo(link)`, and the log counts how often that happened (expected 0).
 - **Auctions without a link wait, then skip Undercuts.** `GetReplicateItemLink` sometimes returns nothing for an auction at first (0.6.0: 5 of 7 Opulent Gloves, every one a different suffix). Falling back to the plain name merged all those suffixes into one Undercuts row with a wrong gap. Now such an auction is set aside by scan index and its link is read again after reading, then once a second until the 60 second loading timeout. One that never gets a link still counts for Below Vendor (the vendor price is the same for every suffix) but is left out of Undercuts. The log line at the end of loading says how many were missing, recovered and never arrived. Without the link API at all, auctions still go in under the plain name, Undercuts included, since otherwise no non-stacking item would be listed.
 - **Links are only read when needed.** Items that stack can't have a suffix, so their link isn't read. Only non-stacking items (and items not cached yet, whose stack size is unknown) cost the extra `GetReplicateItemLink` call. If that API is missing on the client, suffixed items fall back to grouping by item ID and the log says so.
@@ -392,6 +450,9 @@ The example values are illustrative. Unit prices, profit and difference aren't s
 - **Turn-in money lowers only the total.** Fill / Favor is the cost of the bundle alone. Total / Favor is what a Favor really costs when buying the crate too, so it subtracts the money the turn-in pays back.
 - **Window width fits the widest tab.** Row cells are clipped at the list's edge, which is `WINDOW_WIDTH - 2 * PADDING - SCROLLBAR_GAP` (652 px). Below Vendor and Undercuts both need 644 (column widths plus gaps), so a new column means widening the window or narrowing another column.
 - **"—" sorts as infinity.** Missing prices are stored on list elements as `math.huge` (`NO_PRICE`), so the shared `compareElements` can sort them without nil checks and they land last in a low-to-high sort. `formatMoneyOrNone` shows them as "—". A missing Undercuts unit count works the same way with `NO_COUNT` (0, since a real count is at least 2), so those rows land last in the column's default high-to-low sort.
-- **Tab hooks instead of special cases.** The crates tab needed search over its fill items, extra tooltip lines and a low-to-high default sort. These are optional `TABS` fields (`getSearchText`, `addTooltipLines`, `defaultSortAscending`), so `buildElements`, `onRowEnter` and `createPage` stay generic.
-- **Crate list from a dump, not live detection.** Waylaid Crates are filled with any one of several bundles listed in their tooltip ("40 Linen Cloth or 20 Light Leather"). Wowhead's Forever pages load their data with JavaScript, so the list couldn't be collected from there. `/vsnipe crates` logs what the AH search shows, and `CrateData.lua` is a hardcoded, reviewable table built from that log. Reading tooltips on every scan would break silently if the wording changed, and crates with no listing would disappear. The dump reads the AH's search results because the player can search for crates directly, so no full scan is needed. Item names can't be turned into item IDs here (`C_Item.GetItemInfoInstant` only resolves names of items that have been in the bags), so the bundle item IDs are looked up separately.
+- **Tab hooks instead of special cases.** The crates tab needed search over its fill items, extra tooltip lines and a low-to-high default sort. The writs tab later needed hidden rows and a checkbox. These are optional `TABS` fields (`getSearchText`, `addTooltipLines`, `defaultSortAscending`, `isRowHidden`, `hiddenText`, `createControls`), so `buildElements`, `onRowEnter` and `createPage` stay generic.
+- **Completed writs are asked, not saved.** The game already knows which quests a character has done, so the window checks each writ's quest when it draws. Nothing is stored per character, and an alt sees its own list. If every search match is a completed, hidden writ, the empty list says so instead of "no matches".
+- **The pouch is subtracted at its low end.** Since December 8 a pouch often pays more than the writ and item cost, so leaving it out would rank writs by a cost you mostly get back. Its value is random, so the lowest reported amount is used and the tooltip shows it as its own line.
+- **Writ list from Wowhead.** Wowhead's guide pages render with JavaScript, but the guide's markup is in the page source, and Wowhead's tooltip and search endpoints return each writ's quest requirements and each item name's ID. `WritData.lua` was generated from those once, then checked by hand where a name matched two items. The hand-in places came later, from other sources (see `WritData.lua`).
+- **Crate list from a dump, not live detection.** Waylaid Crates are filled with any one of several bundles listed in their tooltip ("40 Linen Cloth or 20 Light Leather"). Wowhead's Forever pages load their data with JavaScript, so the list couldn't be collected from there. A one-off `/vsnipe crates` command logged what the AH search showed, and `CrateData.lua` is a hardcoded, reviewable table built from that log. The command was removed in 0.6.2 once the list was complete. Reading tooltips on every scan would break silently if the wording changed, and crates with no listing would disappear. Item names can't be turned into item IDs here (`C_Item.GetItemInfoInstant` only resolves names of items that have been in the bags), so the bundle item IDs are looked up separately.
 - **Gathercraft is a reference, not a dependency.** Its scan code (GPL-3) was read to confirm which APIs work on Forever. No code was copied, and the addon has no dependency on Gathercraft.

@@ -4,14 +4,14 @@
     WaylaidCrates.lua turns it into prices.
 
     A crate is filled with any ONE of its bundles, e.g. Apprentice Textiles takes
-    40 Linen Cloth or 20 Light Leather. Collected on 2026-11-21 with /vsnipe crates
-    (CrateDump.lua) from the in-game tooltips; four crates whose tooltip hadn't
+    40 Linen Cloth or 20 Light Leather. Collected on 2026-11-21 from the in-game
+    tooltips with a /vsnipe crates log dump (removed in 0.6.2, git history has it); four crates whose tooltip hadn't
     loaded its fill list (Apprentice Textiles, Apprentice Fabrics, Journeyman Parts,
     Artisan Textiles) were taken from Wowhead's Forever tooltips. Every item ID was
     checked against its name on Wowhead Forever.
 
-    To update: search "Waylaid Crate" on the AH, /vsnipe crates, /reload, and compare
-    the log with this table.
+    To update: restore CrateDump.lua from git (0.6.1) and its .toc line, search
+    "Waylaid Crate" on the AH, /vsnipe crates, /reload, and compare the log with this table.
 
     Turn-in rewards (Merchant's Favor and money for the sealed crate) aren't in any
     tooltip. They come from community guides on 2026-11-21 (wow-professions.com,
@@ -21,6 +21,11 @@
     so Artisan ASSUMES the pattern continues: 20 Favor white, 40 green, and 50 copper
     per Favor. Replace those once confirmed in game. Quality was checked on Wowhead:
     Fabrics, Ingots and Parts are green, the rest white.
+
+    Rechecked on 2026-12-26: guides now list 20 / 40 Favor for Artisan too, but still as
+    unconfirmed player reports, and its money is still assumed. No bundle or reward
+    changes in Blizzard's hotfix notes up to 2026-12-18. The turn-in quest ("A Sealed
+    Crate") is repeatable, and no daily limit on it has been reported.
 
     Fields per crate:
       itemID    the crate item

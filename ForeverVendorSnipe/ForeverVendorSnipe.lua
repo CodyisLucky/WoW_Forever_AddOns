@@ -25,8 +25,10 @@ ns.defaults = {
         x = -40,
         y = -120,
     },
-    -- Results window tab shown on open, by tab id: "vendor" or "undercuts" (ResultsWindow.lua).
+    -- Results window tab shown on open, by tab id: "vendor", "undercuts", "crates" or "writs" (ResultsWindow.lua).
     selectedTab = "vendor",
+    -- Whether the Craftsman's Writs tab lists writs this character has already turned in (ResultsWindow.lua).
+    showCompletedWrits = false,
     -- Scan results and scan timing per realm, keyed by realm name (Scanner.lua).
     realms = {},
 }

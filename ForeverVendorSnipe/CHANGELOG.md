@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0
+- Craftsman's Writs updated for Blizzard's December 8 hotfixes: each writ is now a one-time quest per character instead of a daily, and gives 175 / 225 / 300 reputation (was 75 / 125 / 200).
+- Writs this character has already turned in are hidden. The new **Show completed** checkbox next to the search box lists them too, in grey. The choice is saved.
+- **Price** on the Craftsman's Writs tab now subtracts a low estimate of the coin pouch (73s / 1g 78s / 4g 26s), since pouches pay much more than before. A negative Price means the writ should pay back more than it costs. The tooltip lists the pouch with the other parts of the price.
+- Every writ now has its NPC and zone: 78 missing NPCs and 51 missing zones added.
+- Fixed two wrong hand-in places: Mana Potion goes to Spek in Riverglades, and Goblin Rocket Fuel to Alchemist Pestlezugg in Tanaris.
+- Prices below zero now show with a minus sign, on the Waylaid Crates tab too.
+- The reputation, pouch and hand-in changes show on saved results straight away, without a new scan.
+
+## 0.7.0
+- New **Craftsman's Writs** tab: all 150 Craftsman's Writs with the reputation each gives (75 / 125 / 200), **Price** (the cheapest writ plus the item it asks for, bought from the cheapest listings), **Price / Rep**, and the **NPC** and **Zone** it's turned in at. Default sort is lowest Price / Rep first. Hover a writ for its reward (with the estimated coin pouch, which Price doesn't count), the writ's price and the item's cost, or how many are short on the AH. Search matches the writ, the item, the NPC and the zone.
+- The tab also lists the **Forged Delivery Receipt** (50 reputation on an empty Waylaid Crate). Its price is the cheapest Waylaid Crate plus 15 Merchant's Favor valued at the lowest Total / Favor on the Waylaid Crates tab.
+- Hand-in NPCs and zones Wowhead doesn't know yet show "—".
+- Saved results from 0.6.x are kept. The Craftsman's Writs tab fills in with the next scan.
+
+## 0.6.2
+- Removed `/vsnipe crates`. It only collected the Waylaid Crate list for development, and the list is complete.
+
 ## 0.6.1
 - Fixed random-suffix items sometimes showing without their suffix ("Opulent Gloves" instead of "Opulent Gloves of Spirit"). The full scan doesn't always have an auction's link straight away, and those auctions were all merged into one plain-name row, so Undercuts compared different suffixes. They now wait up to 60 seconds after reading for their link.
 - An auction that still has no link after that is shown on Below Vendor under the plain name and left out of Undercuts.

@@ -37,9 +37,9 @@ read_globals = {
     "C_Item",
     "C_Map",
     "C_Navigation",
+    "C_QuestLog",
     "C_SuperTrack",
     "C_Timer",
-    "C_TooltipInfo",
     "Settings",
 
     -- Blizzard UI objects and mixins
@@ -53,6 +53,7 @@ read_globals = {
     "GetZoneText",
     "InCombatLockdown",
     "IsInInstance",
+    "UnitFactionGroup",
     "UnitPosition",
 
     -- Realm and client

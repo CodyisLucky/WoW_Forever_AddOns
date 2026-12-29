@@ -27,17 +27,6 @@ ns.L = {
     CMD_CLEARLOG = "Clear the saved log",
     CMD_TOGGLE = "Show or hide the results window",
     CMD_SCAN = "Start a full Auction House scan (shares the 15-minute cooldown with other addons)",
-    CMD_CRATES = "Write the Waylaid Crates in the current Auction House search to the log",
-
-    -- Crate dump (CrateDump.lua)
-    -- %s = slash command
-    CRATES_NO_SEARCH = "No search results. Search the Auction House for \"Waylaid Crate\", then run %s crates again.",
-    -- %d = items not loaded, %s = slash command
-    CRATES_NOT_LOADED = "%d results weren't loaded yet. Run %s crates again in a few seconds.",
-    CRATES_PARTIAL = "Not all search results are loaded. Scroll to the bottom of the Auction House list and run it again.",
-    -- %d = crates logged
-    CRATES_LOGGED = "Logged %d Waylaid Crates. /reload to write the log to disk.",
-    CRATES_NONE = "No Waylaid Crates in the current search results.",
 
     -- Scanner messages
     SCAN_NEED_AH = "Open the Auction House first.",
@@ -79,6 +68,8 @@ ns.L = {
     COL_TOTAL_PER_FAVOR = "Total / Favor",
     -- Shown for a price that can't be worked out (no crate listed, not enough to fill one)
     NO_VALUE = "—",
+    -- %s = the amount without its sign (formatted), for a price below zero
+    NEGATIVE_MONEY = "-%s",
     -- %d = quantity, %s = item name
     BUNDLE = "%d %s",
     -- %s = Merchant's Favor, %s = money paid (formatted)
@@ -86,6 +77,36 @@ ns.L = {
     TOOLTIP_BUNDLES = "Fill with any one of (whole bundle):",
     -- %d = units missing on the Auction House
     TOOLTIP_SHORT = "%d short",
+    TAB_WRITS = "Craftsman's Writs",
+    COL_WRIT = "Writ",
+    COL_REPUTATION = "Rep",
+    COL_WRIT_PRICE = "Price",
+    COL_PRICE_PER_REP = "Price / Rep",
+    COL_NPC = "NPC",
+    COL_ZONE = "Zone",
+    -- NPC column of the Forged Delivery Receipt row: it's turned in where crates are
+    RECEIPT_TURN_IN = "Crate turn-in",
+    -- Checkbox above the Craftsman's Writs list
+    SHOW_COMPLETED = "Show completed",
+    SHOW_COMPLETED_TOOLTIP = "Each writ can be turned in once per character. Tick this to also list the ones this character has already turned in, in grey.",
+    -- %d = reputation
+    TOOLTIP_WRIT_REWARD = "Turn-in: %d reputation and a coin pouch",
+    TOOLTIP_WRIT_COMPLETED = "This character has already turned this writ in.",
+    TOOLTIP_POUCH = "Coin pouch (low estimate)",
+    TOOLTIP_WRIT = "Writ",
+    TOOLTIP_NONE_LISTED = "none listed",
+    TOOLTIP_DELIVER = "Deliver:",
+    -- %d = reputation
+    TOOLTIP_RECEIPT_REWARD = "Turn-in: %d reputation. Use it on an empty Waylaid Crate.",
+    -- %s = NPC name, %d = Merchant's Favor
+    TOOLTIP_RECEIPT_SOLD_BY = "Sold by %s at Friendly for %d Merchant's Favor",
+    -- %s = crate name
+    TOOLTIP_RECEIPT_CRATE = "Empty crate: %s",
+    TOOLTIP_RECEIPT_NO_CRATE = "Empty crate: none listed",
+    -- %d = Merchant's Favor, %s = crate name
+    TOOLTIP_RECEIPT_FAVOR = "%d Favor at %s's Total / Favor",
+    -- %d = Merchant's Favor
+    TOOLTIP_RECEIPT_NO_FAVOR = "%d Favor: no crate has a Total / Favor",
     STATUS_NONE = "No scan yet. Gathercraft scans when you open the Auction House, or press Scan.",
     STATUS_WAITING = "Waiting for the Auction House to answer...",
     -- %d = percent read
@@ -97,7 +118,10 @@ ns.L = {
     EMPTY_LIST = "No items below vendor price in the last scan.",
     EMPTY_UNDERCUTS = "No item had a second auction priced higher than its cheapest in the last scan.",
     EMPTY_CRATES = "Waylaid Crate prices appear after the next scan.",
+    EMPTY_WRITS = "Craftsman's Writ prices appear after the next scan.",
     EMPTY_SEARCH = "No items match your search.",
+    -- Shown when every match is a completed writ and those are hidden. %d = matches hidden
+    EMPTY_COMPLETED = "Matching writs already completed: %d. Tick Show completed to list them.",
     AGE_NOW = "just now",
     -- %d = minutes / hours / days
     AGE_MINUTES = "%d min ago",

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Forever Vendor Snipe
-## Notes: Lists Auction House items selling for less than their vendor price, items whose cheapest auction undercuts the next one by the most, and what each Waylaid Crate costs to buy and fill.
+## Notes: Lists Auction House items selling for less than their vendor price, items whose cheapest auction undercuts the next one by the most, what each Waylaid Crate costs to buy and fill, and what each Craftsman's Writ you haven't done yet costs per reputation.
 ## Author: Cody
-## Version: 0.6.1
+## Version: 0.8.0
 ## Category: Auction
 ## IconTexture: Interface\Icons\INV_Misc_Coin_02
 ## SavedVariables: ForeverVendorSnipeDB, ForeverVendorSnipeLog
@@ -15,6 +15,7 @@ BelowVendor.lua
 Undercuts.lua
 CrateData.lua
 WaylaidCrates.lua
+WritData.lua
+CraftsmansWrits.lua
 Scanner.lua
 ResultsWindow.lua
-CrateDump.lua

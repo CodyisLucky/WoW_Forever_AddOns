@@ -2,8 +2,9 @@
     Scanner.lua
     Reads full Auction House scans, groups the auctions into item variants, and
     feeds each auction to the result builders: BelowVendor.lua (lowest price
-    below vendor), Undercuts.lua (cheapest vs second cheapest auction) and
-    WaylaidCrates.lua (auctions of crates and their fill items).
+    below vendor), Undercuts.lua (cheapest vs second cheapest auction) and the
+    tracked listings in Utils.lua (auctions of the items WaylaidCrates.lua and
+    CraftsmansWrits.lua price: crates, fill items, writs and delivery items).
 
     A variant is an item ID plus the name shown in the auction's item link, so
     "Axe of the Monkey" and "Axe of the Bear" are separate even though they share
@@ -40,7 +41,7 @@ local debugprofilestop = debugprofilestop
 local pcall = pcall
 local addVendorListing = ns.AddVendorListing
 local addUndercutListing = ns.AddUndercutListing
-local addCrateListing = ns.AddCrateListing
+local addTrackedListing = ns.AddTrackedListing
 
 local SCAN_COOLDOWN = 15 * 60 -- seconds the server waits between full scans
 -- REPLICATE_ITEM_LIST_UPDATE fires 100+ times for a single scan. A new scan can't
@@ -83,7 +84,8 @@ local ahOpen = false
 --   startedAt     time() when reading began, saved as the results' scan time
 --   vendorRows    Below Vendor rows being built: vendorRows[variant.key] = row (BelowVendor.lua)
 --   undercuts     undercut entries being built: undercuts[variant.key] = entry (Undercuts.lua)
---   crateListings auctions of crates and fill items: crateListings[itemID] = { count, buyout, ... } (WaylaidCrates.lua)
+--   trackedListings auctions of tracked items (crates, writs and what they need):
+--                 trackedListings[itemID] = { count, buyout, ... } (ns.AddTrackedListing, Utils.lua)
 --   itemInfo      itemInfo[itemID] = { name, quality, vendorPrice, bulk } for items already looked up
 --   variants      variants[itemID][name] = variant (see getVariant)
 --   held          held[itemID] = { count, buyout, index, count, buyout, index, ... } for items not cached yet
@@ -107,9 +109,9 @@ local ignoreEventsUntil = 0
 --- Results are kept per realm because each realm has its own Auction House.
 --- Results saved in an older format (resultsFormat ~= RESULTS_FORMAT) are discarded,
 --- since the window can't read them; the scan timing is kept so the cooldown still works.
---- The crate rows (0.5.0) were added without a format change, so results saved by
---- 0.4.x keep their other lists and just get an empty crate list until the next scan.
----@return table realm { items, undercuts, crates, scannedAt, auctionCount, resultsFormat, lastScanSeenAt, lastRequestAt }
+--- The crate rows (0.5.0) and writ rows (0.7.0) were added without a format change, so
+--- older results keep their other lists and just get an empty list until the next scan.
+---@return table realm { items, undercuts, crates, writs, scannedAt, auctionCount, resultsFormat, lastScanSeenAt, lastRequestAt }
 local function getRealmData()
     local realmName = GetRealmName()
     local realm = ns.db.realms[realmName]
@@ -129,6 +131,9 @@ local function getRealmData()
     end
     if type(realm.crates) ~= "table" then
         realm.crates = {}          -- Waylaid Crates rows, in ns.CRATES order (WaylaidCrates.lua)
+    end
+    if type(realm.writs) ~= "table" then
+        realm.writs = {}           -- Craftsman's Writs rows, ns.WRITS order then the receipt (CraftsmansWrits.lua)
     end
     return realm
 end
@@ -393,15 +398,16 @@ end
 --- The Below Vendor rows are saved as the live table, so held items that load later
 --- show up straight away. The undercut list is a pick from all entries
 --- (ns.PickTopUndercuts), so it's saved again when loading ends (finishLoading).
---- The crate rows are built from the kept crate and fill-item auctions
---- (ns.BuildCrateRows). Those never wait for item data, so rebuilding them when
---- loading ends gives the same rows.
+--- The crate and writ rows are built from the tracked auctions (ns.BuildCrateRows,
+--- ns.BuildWritRows). Those never wait for item data, so rebuilding them when loading
+--- ends gives the same rows.
 ---@param scan table The scan whose results to save
 local function saveResults(scan)
     local realm = getRealmData()
     realm.items = scan.vendorRows
     realm.undercuts = ns.PickTopUndercuts(scan.undercuts)
-    realm.crates = ns.BuildCrateRows(scan.crateListings)
+    realm.crates = ns.BuildCrateRows(scan.trackedListings)
+    realm.writs = ns.BuildWritRows(scan.trackedListings)
     realm.scannedAt = scan.startedAt
     realm.auctionCount = scan.total
 end
@@ -504,9 +510,9 @@ local function holdListing(scan, itemID, count, buyout, index)
 end
 
 --- Sorts one auction: cached items go to the results (addCachedAuction), uncached items
---- are held. Every auction is first offered to the crate builder (ns.AddCrateListing),
---- which only needs the item ID, so crate and fill-item auctions count even when the
---- item isn't cached. Items already being held skip the cache lookup, so only one
+--- are held. Every auction is first offered to the tracked listings
+--- (ns.AddTrackedListing), which only need the item ID, so crate, writ and delivery-item
+--- auctions count even when the item isn't cached. Items already being held skip the cache lookup, so only one
 --- load is requested per item.
 ---@param scan table The active scan
 ---@param index number 0-based auction index, for reading the link
@@ -514,7 +520,7 @@ end
 ---@param count number
 ---@param buyout number
 local function considerAuction(scan, index, itemID, count, buyout)
-    addCrateListing(scan.crateListings, itemID, count, buyout)
+    addTrackedListing(scan.trackedListings, itemID, count, buyout)
     if scan.held[itemID] then
         holdListing(scan, itemID, count, buyout, index)
         return
@@ -644,7 +650,7 @@ local function startReading(total)
         startedAt = time(),
         vendorRows = {},
         undercuts = {},
-        crateListings = {},
+        trackedListings = {},
         itemInfo = {},
         variants = {},
         held = {},
@@ -751,6 +757,12 @@ end
 ---@return table rows Array in ns.CRATES order: { itemID, name, level, quality, bulk, lowestBuyout, lowestCount, bundles }
 function ns.GetCrateRows()
     return getRealmData().crates
+end
+
+--- Returns the saved Craftsman's Writs rows for this realm.
+---@return table rows Array in ns.WRITS order, then the Forged Delivery Receipt: { itemID, name, quality, bulk, lowestBuyout, lowestCount, deliver } (receipt: { itemID, name, quality, bulk, receipt })
+function ns.GetWritRows()
+    return getRealmData().writs
 end
 
 --- Returns when the saved results were scanned and how many auctions the scan had.

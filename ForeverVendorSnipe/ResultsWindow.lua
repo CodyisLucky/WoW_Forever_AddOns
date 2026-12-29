@@ -1,7 +1,7 @@
 --[[
     ResultsWindow.lua
     The movable results window: a search box, a status line and the fallback Scan
-    button at the top, and three tabs at the bottom, each with its own page of
+    button at the top, and four tabs at the bottom, each with its own page of
     sortable column headers and a scrolling list.
       Below Vendor    each variant's lowest below-vendor price, its vendor price, and
                       the profit on each unit bought at that price
@@ -9,6 +9,11 @@
                       second cheapest, per unit
       Waylaid Crates  every crate's cheapest price, its cheapest fill bundle, and
                       the total to buy and fill one
+      Craftsman's Writs  every writ's price with its delivery item less its coin
+                      pouch, the price per reputation, and where it's turned in;
+                      plus the Forged Delivery Receipt, priced from the crate
+                      results. Writs this character has turned in are hidden
+                      unless the tab's Show completed box is ticked
     Search, Scan and the status line are shared by all tabs. The selected tab is
     saved (ns.db.selectedTab); each tab keeps its own sort while the game runs.
     Opens when the Auction House opens, closes when it closes, and /vsnipe toggles
@@ -16,8 +21,8 @@
 
     The window is created the first time it's shown (after ADDON_LOADED, so ns.db
     exists). It reads everything from Scanner.lua (ns.GetVendorRows,
-    ns.GetUndercutRows, ns.GetCrateRows, ns.GetScanInfo, ns.GetScanStatus,
-    ns.GetScanCooldown) and never changes scan data.
+    ns.GetUndercutRows, ns.GetCrateRows, ns.GetWritRows, ns.GetScanInfo,
+    ns.GetScanStatus, ns.GetScanCooldown) and never changes scan data.
 ]]
 
 local _, ns = ...
@@ -42,6 +47,9 @@ local SEARCH_WIDTH = 200
 local SEARCH_HEIGHT = 20
 local SCAN_BUTTON_WIDTH = 120
 local SCAN_BUTTON_HEIGHT = 22
+local CHECKBOX_SIZE = 22
+local CHECKBOX_GAP = 14      -- between the search box and a tab's own checkbox
+local CHECKBOX_LABEL_GAP = 2 -- between a checkbox and its label
 local STATUS_OFFSET_Y = -60
 local HEADER_OFFSET_Y = -80
 local HEADER_HEIGHT = 20
@@ -68,9 +76,12 @@ local DEFAULT_QUALITY = Enum.ItemQuality.Common
 -- Name color for items bought in bulk (by quantity) instead of one listing at a time.
 local BULK_NAME_COLOR = { r = 0.4, g = 0.8, b = 1.0 } -- light blue, #66CCFF
 -- Waylaid Crates tooltip: the cheapest bundle, other bundles, and bundles the AH can't fill.
+-- Craftsman's Writs tooltip: costs in white, parts the AH can't supply in grey.
 local BEST_BUNDLE_COLOR = { r = 0.1, g = 1.0, b = 0.1 }  -- green
 local BUNDLE_COLOR = { r = 1.0, g = 1.0, b = 1.0 }       -- white
 local SHORT_BUNDLE_COLOR = { r = 0.5, g = 0.5, b = 0.5 } -- grey
+-- Name color for writs this character has already turned in.
+local COMPLETED_NAME_COLOR = { r = 0.5, g = 0.5, b = 0.5 } -- grey
 -- Sort value for a price that can't be worked out (shown as L.NO_VALUE). Bigger than
 -- any price, so those rows sort last when sorting low to high.
 local NO_PRICE = math.huge
@@ -86,6 +97,7 @@ local window -- created by getWindow on first show
 local activeTab -- the entry from TABS whose page is showing, set by selectTab
 local sortingTab -- the tab whose list table.sort is ordering, read by compareElements
 local refreshPending = false
+local refreshList -- defined below TABS, which needs it through createWritControls
 
 --- Formats how long ago something happened, e.g. "12 min ago".
 ---@param seconds number Elapsed time in seconds
@@ -103,11 +115,17 @@ end
 
 --- Formats a copper amount as gold/silver/copper with coin icons.
 --- Rounds to the nearest copper first: unit prices from stacks can have fractions
---- (7 for 1s is 14.29c each), and GetMoneyString expects whole copper.
+--- (7 for 1s is 14.29c each), and GetMoneyString expects whole copper. It also expects
+--- a positive amount, so a negative one (a writ or crate that pays back more than it
+--- costs) is formatted without its sign and gets a minus in front.
 ---@param copper number
 ---@return string
 local function formatMoney(copper)
-    return GetMoneyString(math.floor(copper + 0.5), true)
+    local rounded = math.floor(copper + 0.5)
+    if rounded < 0 then
+        return L.NEGATIVE_MONEY:format(GetMoneyString(-rounded, true))
+    end
+    return GetMoneyString(rounded, true)
 end
 
 --- Formats a unit count with thousands separators, e.g. 12345 -> "12,345".
@@ -178,10 +196,22 @@ local CRATE_COLUMNS = {
     { key = "totalPerFavor", label = L.COL_TOTAL_PER_FAVOR, width = 80, justify = "RIGHT", format = formatMoneyOrNone, ascendingFirst = true },
 }
 
+-- Rep is already a plain number and NPC and Zone plain text, so tostring is their format.
+-- Price is the writ plus its delivery item(s), less the estimated coin pouch, so it can
+-- be negative; Price / Rep divides it by Rep (see ns.GetWritCosts). 630 px with gaps, within the list's 652.
+local WRIT_COLUMNS = {
+    { key = "name", label = L.COL_WRIT, width = 170, justify = "LEFT", ascendingFirst = true },
+    { key = "reputation", label = L.COL_REPUTATION, width = 35, justify = "RIGHT", format = tostring },
+    { key = "price", label = L.COL_WRIT_PRICE, width = 80, justify = "RIGHT", format = formatMoneyOrNone, ascendingFirst = true },
+    { key = "pricePerRep", label = L.COL_PRICE_PER_REP, width = 70, justify = "RIGHT", format = formatMoneyOrNone, ascendingFirst = true },
+    { key = "npc", label = L.COL_NPC, width = 130, justify = "LEFT", format = tostring, ascendingFirst = true },
+    { key = "zone", label = L.COL_ZONE, width = 115, justify = "LEFT", format = tostring, ascendingFirst = true },
+}
+
 --- Gives each column its x position inside a row, from the column widths and CELL_GAP.
 --- Called once per column set at load. Headers and row cells both use column.offset,
 --- so they line up.
----@param columns table VENDOR_COLUMNS, UNDERCUT_COLUMNS or CRATE_COLUMNS
+---@param columns table VENDOR_COLUMNS, UNDERCUT_COLUMNS, CRATE_COLUMNS or WRIT_COLUMNS
 local function computeColumnOffsets(columns)
     local x = 0
     for _, column in ipairs(columns) do
@@ -192,6 +222,7 @@ end
 computeColumnOffsets(VENDOR_COLUMNS)
 computeColumnOffsets(UNDERCUT_COLUMNS)
 computeColumnOffsets(CRATE_COLUMNS)
+computeColumnOffsets(WRIT_COLUMNS)
 
 --- The last tie-breakers for every tab: name (case-insensitive), then item ID, so the
 --- order is always the same. Two variants of one item differ by name, so they never
@@ -236,6 +267,18 @@ local function compareCrateDefault(a, b)
         return a.totalPerFavor < b.totalPerFavor
     elseif a.level ~= b.level then
         return a.level < b.level
+    end
+    return compareByName(a, b)
+end
+
+--- Craftsman's Writs' default order: lowest price per reputation first (rows without
+--- one last, see NO_PRICE), then the most reputation, then compareByName.
+---@return boolean aFirst Whether element a sorts before element b
+local function compareWritDefault(a, b)
+    if a.pricePerRep ~= b.pricePerRep then
+        return a.pricePerRep < b.pricePerRep
+    elseif a.reputation ~= b.reputation then
+        return a.reputation > b.reputation
     end
     return compareByName(a, b)
 end
@@ -331,6 +374,179 @@ local function addCrateTooltipLines(tooltip, element)
     end
 end
 
+--- Returns the NPC and zone text shown for a Craftsman's Writs row, from
+--- ns.GetWritPlace. The receipt row's NPC is L.RECEIPT_TURN_IN (it's turned in with the
+--- crates). Unknown values are nil; callers decide how to show them.
+---@param row table A saved writ row (or the receipt row)
+---@return string|nil npc
+---@return string|nil zone
+---@return string|nil scribe Receipt row only: the NPC who sells the receipt
+local function getWritPlaceText(row)
+    local npc, zone, scribe = ns.GetWritPlace(row)
+    if row.receipt then
+        npc = L.RECEIPT_TURN_IN
+    end
+    return npc, zone, scribe
+end
+
+--- Builds a Craftsman's Writs list element's columns from a saved row, using
+--- ns.GetWritCosts for reputation, price and price per reputation (the receipt row is
+--- priced from the saved crate rows) and getWritPlaceText for NPC and zone. Missing
+--- prices become NO_PRICE and unknown places L.NO_VALUE, so they sort and display
+--- consistently. The costs and scribe are kept for the row tooltip (addWritTooltipLines),
+--- and completed for the tooltip and the grey name (setNameCell).
+---@param row table A saved writ row (or the receipt row)
+---@return table element The tab-specific fields (buildElements adds the shared ones)
+local function makeWritElement(row)
+    local costs = ns.GetWritCosts(row, ns.GetCrateRows())
+    local npc, zone, scribe = getWritPlaceText(row)
+    return {
+        -- A number either way, so the column can sort. 0 only for a saved row whose writ
+        -- was removed from ns.WRITS, until the next scan drops it.
+        reputation = costs.reputation or 0,
+        price = costs.price or NO_PRICE,
+        pricePerRep = costs.pricePerRep or NO_PRICE,
+        npc = npc or L.NO_VALUE,
+        zone = zone or L.NO_VALUE,
+        costs = costs,
+        scribe = scribe,
+        receipt = row.receipt,
+        completed = ns.IsWritCompleted(row),
+    }
+end
+
+--- Returns whether the Craftsman's Writs tab leaves a row out: this character has
+--- turned the writ in, and the Show completed box isn't ticked.
+---@param row table A saved writ row (or the receipt row)
+---@return boolean hidden
+local function isWritRowHidden(row)
+    return not ns.db.showCompletedWrits and ns.IsWritCompleted(row)
+end
+
+--- The text the search box matches for a Craftsman's Writs row: its name, NPC, zone
+--- and delivery item name, lowercase, one per line (so a search can't match across two).
+---@param row table A saved writ row (or the receipt row)
+---@return string text
+local function getWritSearchText(row)
+    local npc, zone = getWritPlaceText(row)
+    local names = { row.name or "", npc or "", zone or "" }
+    if row.deliver then
+        names[#names + 1] = row.deliver.name
+    end
+    return table.concat(names, "\n"):lower()
+end
+
+--- Adds one tooltip line with a cost on the right, in white, or `missing` in grey when
+--- the cost can't be worked out.
+---@param tooltip GameTooltip
+---@param left string Left text
+---@param cost number|nil Copper
+---@param missing string Right text when cost is nil
+local function addCostLine(tooltip, left, cost, missing)
+    local color, right = BUNDLE_COLOR, cost and formatMoney(cost)
+    if not cost then
+        color, right = SHORT_BUNDLE_COLOR, missing
+    end
+    tooltip:AddDoubleLine(left, right, color.r, color.g, color.b, color.r, color.g, color.b)
+end
+
+--- Adds the Forged Delivery Receipt's lines below its item tooltip: the reward, who
+--- sells it (for the player's faction), and the two parts of its price, the cheapest
+--- empty crate and the Favor valued at the best crate's Total / Favor. Parts that can't
+--- be worked out are grey.
+---@param tooltip GameTooltip The tooltip, already showing the receipt
+---@param element table The row's list element (makeWritElement)
+local function addReceiptTooltipLines(tooltip, element)
+    local costs, grey = element.costs, SHORT_BUNDLE_COLOR
+    tooltip:AddLine(L.TOOLTIP_RECEIPT_REWARD:format(costs.reputation))
+    if element.scribe then
+        tooltip:AddLine(L.TOOLTIP_RECEIPT_SOLD_BY:format(element.scribe, costs.favor))
+    end
+    if costs.emptyCrate then
+        addCostLine(tooltip, L.TOOLTIP_RECEIPT_CRATE:format(costs.emptyCrate.name), costs.emptyCrate.price)
+    else
+        tooltip:AddLine(L.TOOLTIP_RECEIPT_NO_CRATE, grey.r, grey.g, grey.b)
+    end
+    if costs.favorCrate then
+        addCostLine(tooltip, L.TOOLTIP_RECEIPT_FAVOR:format(costs.favor, costs.favorCrate.name), costs.favorCost)
+    else
+        tooltip:AddLine(L.TOOLTIP_RECEIPT_NO_FAVOR:format(costs.favor), grey.r, grey.g, grey.b)
+    end
+end
+
+--- Adds a Craftsman's Writs row's lines below its item tooltip. For a writ: whether this
+--- character has already turned it in, the reward, and the parts of its Price, which are
+--- the cheapest writ, the delivery item's cost (or how many units are short), and the
+--- estimated coin pouch as a negative amount. The receipt row gets
+--- addReceiptTooltipLines instead.
+---@param tooltip GameTooltip The tooltip, already showing the writ
+---@param element table The row's list element (makeWritElement)
+local function addWritTooltipLines(tooltip, element)
+    tooltip:AddLine(" ")
+    if element.receipt then
+        addReceiptTooltipLines(tooltip, element)
+        return
+    end
+    if element.completed then
+        local grey = COMPLETED_NAME_COLOR
+        tooltip:AddLine(L.TOOLTIP_WRIT_COMPLETED, grey.r, grey.g, grey.b)
+    end
+    local costs = element.costs
+    if costs.reputation then
+        tooltip:AddLine(L.TOOLTIP_WRIT_REWARD:format(costs.reputation))
+    end
+    addCostLine(tooltip, L.TOOLTIP_WRIT, costs.writUnit, L.TOOLTIP_NONE_LISTED)
+    tooltip:AddLine(L.TOOLTIP_DELIVER)
+    local deliver = costs.deliver
+    addCostLine(tooltip, formatBundle(deliver), deliver.cost, L.TOOLTIP_SHORT:format(deliver.short))
+    if costs.pouch then
+        addCostLine(tooltip, L.TOOLTIP_POUCH, -costs.pouch)
+    end
+end
+
+--- Hides the tooltip when the mouse leaves a row, the Scan button or the Show completed box.
+local function hideTooltip()
+    GameTooltip:Hide()
+end
+
+--- Saves the Show completed choice, plays Blizzard's checkbox sound and redraws the list.
+---@param checkbox CheckButton The clicked checkbox
+local function onShowCompletedClick(checkbox)
+    ns.db.showCompletedWrits = checkbox:GetChecked()
+    PlaySound(ns.db.showCompletedWrits and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
+        or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+    ns.SafeCall(refreshList)
+end
+
+--- Explains the Show completed checkbox when hovering it.
+---@param checkbox CheckButton The hovered checkbox
+local function onShowCompletedEnter(checkbox)
+    GameTooltip:SetOwner(checkbox, "ANCHOR_TOP")
+    GameTooltip:AddLine(L.SHOW_COMPLETED)
+    GameTooltip:AddLine(L.SHOW_COMPLETED_TOOLTIP, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+--- Adds the Craftsman's Writs tab's Show completed checkbox, right of the search box,
+--- set to the saved choice. It's a child of the tab's page, so it only shows on this
+--- tab. The click area is widened to cover the label.
+---@param page Frame The tab's page
+local function createWritControls(page)
+    local checkbox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    checkbox:SetSize(CHECKBOX_SIZE, CHECKBOX_SIZE)
+    checkbox:SetPoint("LEFT", window.searchBox, "RIGHT", CHECKBOX_GAP, 0)
+    checkbox:SetChecked(ns.db.showCompletedWrits)
+
+    local label = checkbox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", checkbox, "RIGHT", CHECKBOX_LABEL_GAP, 0)
+    label:SetText(L.SHOW_COMPLETED)
+    checkbox:SetHitRectInsets(0, -(CHECKBOX_LABEL_GAP + label:GetStringWidth()), 0, 0)
+
+    checkbox:SetScript("OnClick", onShowCompletedClick)
+    checkbox:SetScript("OnEnter", onShowCompletedEnter)
+    checkbox:SetScript("OnLeave", hideTooltip)
+end
+
 -- The tabs, in display order. Fields:
 --   id                   saved in ns.db.selectedTab
 --   label                tab button text
@@ -341,6 +557,9 @@ end
 --   makeElement          builds a row's tab-specific element fields
 --   getSearchText        optional: a row's lowercase text for the search box (default its name)
 --   addTooltipLines      optional: adds lines below a row's item tooltip
+--   isRowHidden          optional: whether a saved row is left out of the list
+--   hiddenText           with isRowHidden: shown when it left out every match (%d = how many)
+--   createControls       optional: adds the tab's own controls to its page when it's created
 --   compareDefault       the default order, also the tie-breaker for every column
 --   emptyText            shown when the last scan found nothing for this tab
 -- createPage adds the runtime fields: sortKey, sortAscending, page, headers,
@@ -379,6 +598,22 @@ local TABS = {
         compareDefault = compareCrateDefault,
         emptyText = L.EMPTY_CRATES,
     },
+    {
+        id = "writs",
+        label = L.TAB_WRITS,
+        columns = WRIT_COLUMNS,
+        defaultSortKey = "pricePerRep",
+        defaultSortAscending = true,
+        getRows = ns.GetWritRows,
+        makeElement = makeWritElement,
+        getSearchText = getWritSearchText,
+        addTooltipLines = addWritTooltipLines,
+        isRowHidden = isWritRowHidden,
+        hiddenText = L.EMPTY_COMPLETED,
+        createControls = createWritControls,
+        compareDefault = compareWritDefault,
+        emptyText = L.EMPTY_WRITS,
+    },
 }
 
 --- Orders two list elements by sortingTab's clicked column, falling back to the tab's
@@ -403,18 +638,24 @@ end
 --- every tab shares (item ID, name, lowercase name, link, quality, bulk flag), so
 --- nothing derived ends up in SavedVariables. The search is a plain, case-insensitive
 --- substring match on the item name, which includes any suffix, or on the tab's own
---- search text when it has a getSearchText (Waylaid Crates adds the fill items).
+--- search text when it has a getSearchText (Waylaid Crates adds the fill items,
+--- Craftsman's Writs the delivery item, NPC and zone). Matching rows that the tab's
+--- isRowHidden leaves out are only counted.
 ---@param tab table An entry from TABS
 ---@return table elements Sorted list elements
 ---@return boolean hasResults Whether the last scan found anything for this tab, before the search filter
+---@return number hiddenCount Rows that match the search but were left out by isRowHidden
 local function buildElements(tab)
     local rows = tab.getRows()
     local query = strtrim(window.searchBox:GetText()):lower()
-    local elements = {}
+    local elements, hiddenCount = {}, 0
     for _, row in pairs(rows) do
         local sortName = (row.name or ""):lower()
         local searchText = tab.getSearchText and tab.getSearchText(row) or sortName
-        if query == "" or searchText:find(query, 1, true) then
+        local matches = query == "" or searchText:find(query, 1, true)
+        if matches and tab.isRowHidden and tab.isRowHidden(row) then
+            hiddenCount = hiddenCount + 1
+        elseif matches then
             local element = tab.makeElement(row)
             element.itemID = row.itemID
             element.name = row.name
@@ -427,27 +668,32 @@ local function buildElements(tab)
     end
     sortingTab = tab
     table.sort(elements, compareElements)
-    return elements, next(rows) ~= nil
+    return elements, next(rows) ~= nil, hiddenCount
 end
 
 --- Rebuilds the showing tab's list from the current results, search and sort, keeping
---- the scroll position. Shows a message over the empty list: "no matches" when the
---- search hid everything, the tab's emptyText after a scan that found nothing. With no
---- scan at all, the status line already says so. Does nothing before the first tab is
---- selected (the search box can report a change while the window is being built).
-local function refreshList()
+--- the scroll position. Shows a message over the empty list: the tab's hiddenText when
+--- isRowHidden left out every match, "no matches" when the search hid everything, the
+--- tab's emptyText after a scan that found nothing. With no scan at all, the status line
+--- already says so. Does nothing before the first tab is selected (the search box can
+--- report a change while the window is being built).
+function refreshList()
     local tab = activeTab
     if not tab then
         return
     end
-    local elements, hasResults = buildElements(tab)
+    local elements, hasResults, hiddenCount = buildElements(tab)
     tab.scrollBox:SetDataProvider(CreateDataProvider(elements), ScrollBoxConstants.RetainScrollPosition)
 
     local scannedAt = ns.GetScanInfo()
     if #elements > 0 or (not hasResults and scannedAt == 0) then
         tab.emptyTextFrame:Hide()
     else
-        tab.emptyTextFrame:SetText(hasResults and L.EMPTY_SEARCH or tab.emptyText)
+        local text = hasResults and L.EMPTY_SEARCH or tab.emptyText
+        if hiddenCount > 0 then
+            text = tab.hiddenText:format(hiddenCount)
+        end
+        tab.emptyTextFrame:SetText(text)
         tab.emptyTextFrame:Show()
     end
 end
@@ -495,7 +741,7 @@ end
 
 --- Shows the item's tooltip while the mouse is over a row. Suffixed variants have a
 --- link, which shows the suffix's stats; other rows show the item by ID. Tabs with an
---- addTooltipLines (Waylaid Crates) add their own lines below the item.
+--- addTooltipLines (Waylaid Crates, Craftsman's Writs) add their own lines below the item.
 ---@param row Button The list row
 local function onRowEnter(row)
     local element = row.element
@@ -509,11 +755,6 @@ local function onRowEnter(row)
         row.tab.addTooltipLines(GameTooltip, element)
     end
     GameTooltip:Show()
-end
-
---- Hides the tooltip when the mouse leaves a row or the Scan button.
-local function hideTooltip()
-    GameTooltip:Hide()
 end
 
 --- Creates a row's icon and one text cell per column. Runs once per row frame;
@@ -548,14 +789,17 @@ local function createRowRegions(row, tab)
     row:SetScript("OnLeave", hideTooltip)
 end
 
---- Fills a row's icon and Item cell. The name is light blue (BULK_NAME_COLOR) for items
---- bought in bulk, otherwise its quality color.
+--- Fills a row's icon and Item cell. The name is grey (COMPLETED_NAME_COLOR) for writs
+--- this character has turned in, light blue (BULK_NAME_COLOR) for items bought in bulk,
+--- otherwise its quality color.
 ---@param row Button The row frame
 ---@param element table A list element from buildElements
 local function setNameCell(row, element)
     row.icon:SetTexture(C_Item.GetItemIconByID(element.itemID))
     local r, g, b
-    if element.bulk then
+    if element.completed then
+        r, g, b = COMPLETED_NAME_COLOR.r, COMPLETED_NAME_COLOR.g, COMPLETED_NAME_COLOR.b
+    elseif element.bulk then
         r, g, b = BULK_NAME_COLOR.r, BULK_NAME_COLOR.g, BULK_NAME_COLOR.b
     else
         r, g, b = C_Item.GetItemQualityColor(element.quality or DEFAULT_QUALITY)
@@ -705,7 +949,8 @@ end
 --- Uses Blizzard's ScrollBox with a linear view: only visible rows have frames, which
 --- are reused as the list scrolls (initRow fills them in). Each page has its own
 --- scroll box, so each tab keeps its own rows and scroll position. Also sets the tab's
---- starting sort (high to low unless the tab sets defaultSortAscending).
+--- starting sort (high to low unless the tab sets defaultSortAscending) and adds the
+--- tab's own controls if it has any (createControls).
 ---@param frame Frame The window
 ---@param tab table An entry from TABS (runtime fields are added to it)
 local function createPage(frame, tab)
@@ -740,6 +985,10 @@ local function createPage(frame, tab)
     tab.emptyTextFrame = page:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     tab.emptyTextFrame:SetPoint("CENTER", tab.scrollBox, "CENTER")
     tab.emptyTextFrame:Hide()
+
+    if tab.createControls then
+        tab.createControls(page)
+    end
 end
 
 --- Shows one tab's page and hides the others, then fills it.
@@ -914,7 +1163,8 @@ local function runPendingRefresh()
     end
 end
 
---- Tells the window that scan data or scan state changed. Called by Scanner.lua.
+--- Tells the window that something it shows changed. Called by Scanner.lua when scan data
+--- or scan state changes, and on QUEST_TURNED_IN, since a turned-in writ is now completed.
 --- Waits REFRESH_DELAY before redrawing, so a burst of updates (many items loading
 --- at once) causes one redraw, run through ns.SafeCall. Does nothing while the window
 --- is closed; it refreshes itself when it opens.
@@ -932,3 +1182,4 @@ ns.commands.toggle = { description = L.CMD_TOGGLE, handler = ns.ToggleResultsWin
 
 ns.RegisterEvent("AUCTION_HOUSE_SHOW", ns.ShowResultsWindow)
 ns.RegisterEvent("AUCTION_HOUSE_CLOSED", ns.HideResultsWindow)
+ns.RegisterEvent("QUEST_TURNED_IN", ns.OnScanUpdated)
